@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Cold Storage Monitoring</title>
+
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#3b82f6" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <link
+      rel="apple-touch-icon"
+      href="https://img.icons8.com/fluency/512/snowflake.png"
+    />
+
+    <link rel="stylesheet" href="style.css" />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              refrig: {
+                50: "#f0fdf4",
+                500: "#10b981",
+                600: "#059669",
+                700: "#047857",
+              },
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="min-h-screen flex flex-col md:flex-row">
+    <div id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <aside
+      id="sidebar"
+      class="fixed inset-y-0 left-0 w-64 bg-white border-r border-slate-200 flex flex-col z-50 transition-transform duration-300 sidebar-closed md:relative md:translate-x-0 shrink-0"
+    >
+      <div
+        class="p-6 flex items-center justify-between border-b border-slate-100"
+      >
+        <div class="flex items-center gap-2">
+          <div
+            class="w-9 h-9 bg-refrig-500 rounded-xl flex items-center justify-center text-white shadow-lg shadow-refrig-500/30"
+          >
+            <svg
+              class="w-6 h-6"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M12 3v18M3 12h18m-4.5-4.5l-9 9m9 0l-9-9M9 5l3 3 3-3m0 14l-3-3-3 3M5 9l3 3-3 3m14 0l-3-3 3-3"
+              ></path>
+            </svg>
+          </div>
+          <span class="text-[15px] font-bold text-slate-800">CS Panel</span>
+        </div>
+        <button onclick="toggleSidebar()" class="md:hidden text-slate-400">
+          <svg
+            class="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="flex-1 py-4">
+        <ul class="space-y-1">
+          <li>
+            <button
+              onclick="showTab('dashboard')"
+              id="nav-dashboard"
+              class="nav-link active w-full flex items-center gap-3 px-6 py-4 text-sm text-slate-600"
+            >
+              Monitoring
+            </button>
+          </li>
+          <li>
+            <button
+              onclick="showTab('analytics')"
+              id="nav-analytics"
+              class="nav-link w-full flex items-center gap-3 px-6 py-4 text-sm text-slate-600"
+            >
+              Analytics
+            </button>
+          </li>
+          <li>
+            <button
+              onclick="showTab('history')"
+              id="nav-history"
+              class="nav-link w-full flex items-center gap-3 px-6 py-4 text-sm text-slate-600"
+            >
+              Log History
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header
+        class="sticky top-0 h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 z-40 shrink-0"
+      >
+        <div class="flex items-center gap-4">
+          <button
+            onclick="toggleSidebar()"
+            class="md:hidden p-2 text-slate-500"
+          >
+            <svg
+              class="w-6 h-6"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path d="M4 6h16M4 12h16M4 18h16"></path>
+            </svg>
+          </button>
+          <h2
+            id="tab-title"
+            class="font-extrabold text-slate-800 uppercase tracking-tighter text-sm"
+          >
+            Monitoring Dashboard
+          </h2>
+        </div>
+        <div class="flex flex-col items-end text-right">
+          <span
+            id="clock"
+            class="text-xs font-bold text-refrig-700 leading-none"
+            >--:--:--</span
+          >
+          <span
+            id="date"
+            class="text-[9px] text-slate-400 font-medium mt-1 uppercase tracking-wider"
+            >Loading...</span
+          >
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 md:p-8 bg-slate-50/50">
+        <section id="content-dashboard" class="tab-content active space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div
+              class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100"
+            >
+              <h3
+                class="text-[10px] font-extrabold text-refrig-600 uppercase tracking-widest mb-3 text-left"
+              >
+                Cold Storage
+              </h3>
+              <div class="flex justify-between items-end">
+                <p
+                  class="text-5xl font-black text-slate-800 tracking-tighter"
+                  id="cs-temp"
+                >
+                  --.-<span class="text-xl text-slate-200 ml-1">°C</span>
+                </p>
+                <div class="text-right">
+                  <p class="text-[10px] font-bold text-slate-400 uppercase">
+                    Humidity
+                  </p>
+                  <p class="text-2xl font-black text-refrig-600" id="cs-hum">
+                    --%
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div
+              class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100"
+            >
+              <h3
+                class="text-[10px] font-extrabold text-emerald-600 uppercase tracking-widest mb-3 text-left"
+              >
+                Anteroom
+              </h3>
+              <div class="flex justify-between items-end">
+                <p
+                  class="text-5xl font-black text-slate-800 tracking-tighter"
+                  id="ar-temp"
+                >
+                  --.-<span class="text-xl text-slate-200 ml-1">°C</span>
+                </p>
+                <div class="text-right">
+                  <p class="text-[10px] font-bold text-slate-400 uppercase">
+                    Humidity
+                  </p>
+                  <p class="text-2xl font-black text-emerald-600" id="ar-hum">
+                    --%
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100"
+          >
+            <h3
+              class="text-[10px] font-extrabold text-slate-400 mb-6 uppercase tracking-widest text-left"
+            >
+              Operational Status
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div
+                class="flex items-center justify-between p-4 bg-slate-50 rounded-2xl"
+              >
+                <span class="text-[10px] font-bold text-slate-500 uppercase"
+                  >Compressor</span
+                >
+                <div id="status-comp">--</div>
+              </div>
+              <div
+                class="flex items-center justify-between p-4 bg-slate-50 rounded-2xl"
+              >
+                <span class="text-[10px] font-bold text-slate-500 uppercase"
+                  >Valve CS</span
+                >
+                <div id="status-vcs">--</div>
+              </div>
+              <div
+                class="flex items-center justify-between p-4 bg-slate-50 rounded-2xl"
+              >
+                <span class="text-[10px] font-bold text-slate-500 uppercase"
+                  >Valve AR</span
+                >
+                <div id="status-var">--</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="content-analytics" class="tab-content space-y-6 text-left">
+          <div
+            class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100"
+          >
+            <h3
+              class="text-[10px] font-bold text-slate-800 mb-6 uppercase tracking-widest"
+            >
+              Temperature History (°C)
+            </h3>
+            <div class="h-[300px]"><canvas id="tempChart"></canvas></div>
+          </div>
+          <div
+            class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100"
+          >
+            <h3
+              class="text-[10px] font-bold text-slate-800 mb-6 uppercase tracking-widest"
+            >
+              Humidity History (% RH)
+            </h3>
+            <div class="h-[300px]"><canvas id="humChart"></canvas></div>
+          </div>
+        </section>
+
+        <section id="content-history" class="tab-content space-y-4">
+          <div
+            class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden"
+          >
+            <div class="overflow-x-auto">
+              <table class="w-full text-left table-fixed min-w-[500px]">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                  <tr
+                    class="text-slate-400 font-bold text-[9px] uppercase tracking-wider"
+                  >
+                    <th class="px-6 py-4 w-32">Timestamp</th>
+                    <th class="px-4 py-4 w-32">Temperature (CS / AR)</th>
+                    <th class="px-4 py-4 w-32">Humidity (CS / AR)</th>
+                    <th class="px-6 py-4 w-40 text-right">Compressor | SV CS | SV AR</th>
+                  </tr>
+                </thead>
+                <tbody
+                  id="log-table-body"
+                  class="divide-y divide-slate-50 text-slate-700 font-medium"
+                ></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="flex items-center justify-between px-2">
+            <span
+              class="text-[10px] font-bold text-slate-400 uppercase tracking-widest"
+              id="page-info"
+              >Page 1</span
+            >
+            <div class="flex gap-2">
+              <button
+                onclick="prevPage()"
+                id="btn-prev"
+                class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-[9px] font-black hover:bg-slate-50 disabled:opacity-30 uppercase tracking-tighter"
+              >
+                Prev
+              </button>
+              <button
+                onclick="nextPage()"
+                id="btn-next"
+                class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-[9px] font-black hover:bg-slate-50 disabled:opacity-30 uppercase tracking-tighter"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>
